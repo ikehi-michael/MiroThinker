@@ -60,26 +60,27 @@ def load_miroflow_config(config_overrides: Optional[dict] = None) -> DictConfig:
 
     # Add environment variable based overrides (refer to scripts/debug.sh)
     llm_provider = os.getenv(
-        "DEFAULT_LLM_PROVIDER", "qwen"
-    )  # debug.sh defaults to qwen
+        "DEFAULT_LLM_PROVIDER", "openai"
+    )  # defaults to openai for GPT-5
     model_name = os.getenv(
-        "DEFAULT_MODEL_NAME", "MiroThinker"
-    )  # debug.sh default model
-    agent_set = os.getenv("DEFAULT_AGENT_SET", "evaluation")  # debug.sh uses evaluation
-    base_url = os.getenv("BASE_URL", "http://localhost:11434")
+        "DEFAULT_MODEL_NAME", "gpt-4.1-mini"
+    )  # default to GPT-5
+    agent_set = os.getenv("DEFAULT_AGENT_SET", "single_agent_keep5")  # use single_agent for GPT-5
+    base_url = os.getenv("BASE_URL", "https://api.openai.com/v1")
     print("base_url", base_url)
 
     # Map provider names to config files
     provider_config_map = {
-        "anthropic": "claude",
-        "openai": "openai",
+        "anthropic": "claude-3-7",
+        "openai": "gpt-5",
+        "gpt5": "gpt-5",
         "deepseek": "deepseek",
         "qwen": "qwen-3",
     }
 
     llm_config = provider_config_map.get(
-        llm_provider, "qwen-3"
-    )  # default changed to qwen-3
+        llm_provider, "gpt-5"
+    )  # default changed to gpt-5 for easier use
     overrides.extend(
         [
             f"llm={llm_config}",
@@ -116,13 +117,15 @@ main_agent_tool_manager, sub_agent_tool_managers, output_formatter = (
     create_pipeline_components(cfg)
 )
 tool_definitions = asyncio.run(main_agent_tool_manager.get_all_tool_definitions())
+# Only add sub-agent tools if sub_agents is configured (not None)
+if cfg.agent.sub_agents is not None:
 tool_definitions += expose_sub_agents_as_tools(cfg.agent.sub_agents)
 
 # pre load sub agent tool definitions to speed up the first request
 sub_agent_tool_definitions = {
     name: asyncio.run(sub_agent_tool_manager.get_all_tool_definitions())
     for name, sub_agent_tool_manager in sub_agent_tool_managers.items()
-}
+} if sub_agent_tool_managers else {}
 
 
 class ThreadSafeAsyncQueue:

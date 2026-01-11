@@ -29,7 +29,7 @@ async def amain(cfg: DictConfig) -> None:
 
     # Define task parameters
     task_id = "task_example"
-    task_description = "What is the title of today's arxiv paper in computer science?"
+    task_description = "What is 2 raised to the power of 1000? Give me all the digits."
     task_file_name = ""
 
     # Execute task using the pipeline

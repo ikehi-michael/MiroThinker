@@ -138,7 +138,9 @@ class OpenAIClient(BaseClient):
                 params["extra_body"]["thinking"] = {"type": "enabled"}
 
             # auto-detect if we need to continue from the last assistant message
-            if messages_for_llm and messages_for_llm[-1].get("role") == "assistant":
+            # Only add these params for self-hosted models (SGLang/vLLM), not for official OpenAI API
+            is_official_openai = self.base_url and "api.openai.com" in self.base_url
+            if not is_official_openai and messages_for_llm and messages_for_llm[-1].get("role") == "assistant":
                 params["extra_body"]["continue_final_message"] = True
                 params["extra_body"]["add_generation_prompt"] = False
 

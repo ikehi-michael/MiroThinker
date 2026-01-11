@@ -26,6 +26,7 @@ from ..logging.task_logger import (
 from ..utils.parsing_utils import (
     extract_failure_experience_summary,
     extract_llm_response_text,
+    extract_thinking_content,
 )
 from ..utils.prompt_utils import (
     FAILURE_SUMMARY_ASSISTANT_PREFIX,
@@ -201,6 +202,16 @@ class Orchestrator:
                 },
             },
         )
+
+    async def _stream_thinking(self, content: str):
+        """Send thinking/reasoning content event"""
+        if content:
+            await self._stream_update(
+                "thinking",
+                {
+                    "content": content,
+                },
+            )
 
     async def _stream_tool_call(
         self,
@@ -543,6 +554,11 @@ class Orchestrator:
             )
 
             if final_answer_text:
+                # Stream the thinking content from the final summary
+                thinking_content = extract_thinking_content(final_answer_text)
+                if thinking_content:
+                    await self._stream_thinking(thinking_content)
+                
                 final_summary, final_boxed_answer, usage_log = (
                     self.output_formatter.format_final_summary_and_log(
                         final_answer_text, self.llm_client
@@ -933,6 +949,11 @@ class Orchestrator:
 
             # Process LLM response
             elif assistant_response_text:
+                # Extract and stream thinking content first
+                thinking_content = extract_thinking_content(assistant_response_text)
+                if thinking_content:
+                    await self._stream_thinking(thinking_content)
+                
                 text_response = extract_llm_response_text(assistant_response_text)
                 if text_response:
                     await self._stream_tool_call("show_text", {"text": text_response})
@@ -1378,9 +1399,9 @@ class Orchestrator:
 
             # Process LLM response
             if assistant_response_text:
-                text_response = extract_llm_response_text(assistant_response_text)
-                if text_response:
-                    await self._stream_tool_call("show_text", {"text": text_response})
+                # NOTE: Do NOT stream thinking or response here - only stream from the
+                # final summary step. Intermediate responses are internal reasoning,
+                # the user should only see the final thinking and response.
 
                 # Try to extract boxed content from this turn's response
                 boxed_content = self.output_formatter._extract_boxed_content(

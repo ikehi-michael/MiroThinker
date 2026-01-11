@@ -103,6 +103,22 @@ class OutputFormatter:
         # return [{"type": "text", "text": content}]
         return {"type": "text", "text": content}
 
+    def _extract_conversational_response(self, text: str) -> str:
+        """
+        Extract the conversational response from text, removing <think> tags.
+        Used when no \\boxed{} content is found (conversational mode).
+        """
+        if not text:
+            return ""
+        
+        # Remove <think>...</think> block
+        cleaned = re.sub(r"<think>[\s\S]*?</think>", "", text).strip()
+        
+        # Also remove any \boxed{} that might be empty or malformed
+        cleaned = re.sub(r"\\boxed\s*\{[^}]*\}", "", cleaned).strip()
+        
+        return cleaned
+    
     def format_final_summary_and_log(self, final_answer_text, client=None):
         """Format final summary information, including answers and token statistics"""
         summary_lines = []
@@ -118,8 +134,16 @@ class OutputFormatter:
         if boxed_result:
             summary_lines.append(boxed_result)
         elif final_answer_text:
-            summary_lines.append("No \\boxed{} content found.")
-            boxed_result = FORMAT_ERROR_MESSAGE
+            # For conversational responses without \boxed{}, extract the actual response
+            # This handles cases like greetings, simple questions, etc.
+            conversational_response = self._extract_conversational_response(final_answer_text)
+            if conversational_response:
+                summary_lines.append(conversational_response)
+                # Use the conversational response as the "boxed result" to avoid error
+                boxed_result = conversational_response
+            else:
+                summary_lines.append("No response content found.")
+                boxed_result = FORMAT_ERROR_MESSAGE
 
         # Token usage statistics and cost estimation - use client method
         if client and hasattr(client, "format_token_usage_summary"):

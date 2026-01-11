@@ -151,9 +151,26 @@ def extract_failure_experience_summary(text: str) -> str:
         return think_content
 
 
+def extract_thinking_content(text: str) -> str:
+    """
+    Extract thinking content from <think>...</think> tags in LLM response.
+    
+    Returns:
+        The content inside <think> tags, or empty string if not found.
+    """
+    if not text:
+        return ""
+    
+    think_match = re.search(r"<think>([\s\S]*?)</think>", text)
+    if think_match:
+        return think_match.group(1).strip()
+    return ""
+
+
 def extract_llm_response_text(llm_response):
     """
-    Extract text from LLM response, excluding <use_mcp_tool> tags. Stop immediately when this opening tag is encountered.
+    Extract text from LLM response, excluding <think> tags and <use_mcp_tool> tags.
+    Returns only the actual response content meant for the user.
     """
     # If it's a dictionary type, extract the content field
     if isinstance(llm_response, dict):
@@ -161,6 +178,9 @@ def extract_llm_response_text(llm_response):
     else:
         # If it's a string type, use directly
         content = str(llm_response)
+
+    # Remove <think>...</think> block first
+    content = re.sub(r"<think>[\s\S]*?</think>", "", content).strip()
 
     # Find the position of <use_mcp_tool> tag
     tool_start_pattern = r"<use_mcp_tool>"

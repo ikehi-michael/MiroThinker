@@ -58,8 +58,8 @@ def main():
         "-p",
         "--port",
         type=int,
-        default=5000,
-        help="Specify port number (default: 5000)",
+        default=8000,
+        help="Specify port number (default: 8000)",
     )
     args = parser.parse_args()
 
